@@ -1,0 +1,129 @@
+@model EmployeeTrackingSystem.ViewModels.EmployeePagedVm
+@{ ViewData["Title"] = "Employees"; }
+
+<div class="d-flex align-items-center justify-content-between mb-4">
+    <div>
+        <h2 class="fw-bold mb-0"><i class="bi bi-people text-primary me-2"></i>Employees</h2>
+        <small class="text-muted">@Model.TotalCount total</small>
+    </div>
+    @if (User.IsInRole("Admin"))
+    {
+        <a asp-action="Create" class="btn btn-primary"><i class="bi bi-person-plus me-1"></i>Add Employee</a>
+    }
+</div>
+
+<!-- Filters -->
+<form method="get" class="card border-0 shadow-sm mb-3">
+    <div class="card-body">
+        <div class="row g-2 align-items-end">
+            <div class="col-md-4">
+                <label class="form-label small text-muted mb-1">Search</label>
+                <input name="search" value="@Model.Search" class="form-control form-control-sm" placeholder="Name or email…" />
+            </div>
+            <div class="col-md-3">
+                <label class="form-label small text-muted mb-1">Department</label>
+                <select name="deptId" class="form-select form-select-sm">
+                    <option value="">All departments</option>
+                    @foreach (var d in (ViewBag.Departments as Microsoft.AspNetCore.Mvc.Rendering.SelectList ?? new Microsoft.AspNetCore.Mvc.Rendering.SelectList(Enumerable.Empty<object>())))
+                    {
+                        if (d.Value == Model.DeptFilter?.ToString())
+                        {
+                            <option value="@d.Value" selected>@d.Text</option>
+                        }
+                        else
+                        {
+                            <option value="@d.Value">@d.Text</option>
+                        }
+                    }
+                </select>
+            </div>
+            <div class="col-md-2">
+                <label class="form-label small text-muted mb-1">Status</label>
+                <select name="isActive" class="form-select form-select-sm">
+                    <option value="">All</option>
+                    @if (Model.ActiveFilter == true)  { <option value="true"  selected>Active</option>   } else { <option value="true">Active</option> }
+                    @if (Model.ActiveFilter == false) { <option value="false" selected>Inactive</option> } else { <option value="false">Inactive</option> }
+                </select>
+            </div>
+            <div class="col-md-3 d-flex gap-2">
+                <button type="submit" class="btn btn-sm btn-primary w-100">
+                    <i class="bi bi-search me-1"></i>Search
+                </button>
+                <a href="/Employees" class="btn btn-sm btn-outline-secondary">Reset</a>
+            </div>
+        </div>
+    </div>
+</form>
+
+<div class="card border-0 shadow-sm">
+    <div class="table-responsive">
+        <table class="table table-hover align-middle mb-0">
+            <thead class="table-light">
+                <tr>
+                    <th>Name</th><th>Email</th><th>Department</th><th>Manager</th>
+                    <th>Joined</th><th>Status</th><th class="text-end">Actions</th>
+                </tr>
+            </thead>
+            <tbody>
+            @foreach (var e in Model.Items)
+            {
+                <tr>
+                    <td class="fw-semibold">@e.FullName</td>
+                    <td class="text-muted small">@e.Email</td>
+                    <td><span class="badge bg-secondary-subtle text-secondary">@e.DepartmentName</span></td>
+                    <td class="text-muted small">@(e.ManagerName ?? "—")</td>
+                    <td class="text-muted small">@e.DateOfJoining.ToString("dd MMM yyyy")</td>
+                    <td>
+                        @if (e.IsActive)
+                        { <span class="badge bg-success-subtle text-success border border-success-subtle">Active</span> }
+                        else
+                        { <span class="badge bg-secondary-subtle text-secondary border border-secondary-subtle">Inactive</span> }
+                    </td>
+                    <td class="text-end">
+                        <a asp-action="Details" asp-route-id="@e.EmployeeId" class="btn btn-xs btn-outline-info me-1" title="View">
+                            <i class="bi bi-eye"></i>
+                        </a>
+                        @if (User.IsInRole("Admin"))
+                        {
+                            <a asp-action="Edit" asp-route-id="@e.EmployeeId" class="btn btn-xs btn-outline-warning me-1" title="Edit">
+                                <i class="bi bi-pencil"></i>
+                            </a>
+                            <form asp-action="SetActive" method="post" class="d-inline">
+                                @Html.AntiForgeryToken()
+                                <input type="hidden" name="id" value="@e.EmployeeId" />
+                                <input type="hidden" name="active" value="@(!e.IsActive)" />
+                                <button type="submit" class="btn btn-xs @(e.IsActive ? "btn-outline-danger" : "btn-outline-success")"
+                                        title="@(e.IsActive ? "Deactivate" : "Activate")"
+                                        onclick="return confirm('@(e.IsActive ? "Deactivate" : "Activate") this employee?')">
+                                    <i class="bi bi-@(e.IsActive ? "person-dash" : "person-check")"></i>
+                                </button>
+                            </form>
+                        }
+                    </td>
+                </tr>
+            }
+            @if (!Model.Items.Any())
+            {
+                <tr><td colspan="7" class="text-center text-muted py-5">
+                    <i class="bi bi-people fs-2 d-block mb-2"></i>No employees found.
+                </td></tr>
+            }
+            </tbody>
+        </table>
+    </div>
+    @if (Model.TotalPages > 1)
+    {
+        <div class="card-footer bg-transparent d-flex justify-content-center">
+            <nav>
+                <ul class="pagination pagination-sm mb-0">
+                    @for (int p = 1; p <= Model.TotalPages; p++)
+                    {
+                        <li class="page-item @(p == Model.Page ? "active" : "")">
+                            <a class="page-link" href="?page=@p&search=@Model.Search&deptId=@Model.DeptFilter&isActive=@Model.ActiveFilter">@p</a>
+                        </li>
+                    }
+                </ul>
+            </nav>
+        </div>
+    }
+</div>

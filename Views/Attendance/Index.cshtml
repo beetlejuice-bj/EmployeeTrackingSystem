@@ -1,0 +1,291 @@
+@model EmployeeTrackingSystem.ViewModels.AttendanceDashboardVm
+@{ ViewData["Title"] = "My Attendance"; }
+
+<div class="d-flex align-items-center justify-content-between mb-4 flex-wrap gap-2">
+    <div>
+        <h2 class="fw-bold mb-0"><i class="bi bi-calendar-check text-primary me-2"></i>My Attendance</h2>
+        <small class="text-muted" id="liveDate">@DateTime.Now.ToString("dddd, dd MMMM yyyy")</small>
+    </div>
+    @if (Model.TodayRecord is not null && !Model.TodayRecord.CheckOutTime.HasValue)
+    {
+        <a asp-controller="Activity" asp-action="Index" class="btn btn-sm btn-outline-info">
+            <i class="bi bi-activity me-1"></i>View My Activity
+        </a>
+    }
+</div>
+
+<div class="row g-4 mb-4">
+
+    @* ── Check-in / Check-out panel ─────────────────────────────────── *@
+    <div class="col-lg-5">
+        <div class="card border-0 shadow-sm h-100">
+            <div class="card-body p-4">
+
+                @* Status header *@
+                <div class="d-flex align-items-center gap-3 mb-4">
+                    @{
+                        string dotColor = Model.CurrentStatus == "Checked in"  ? "success" :
+                                          Model.CurrentStatus == "Checked out" ? "secondary" : "danger";
+                    }
+                    <span class="status-dot bg-@dotColor"></span>
+                    <div>
+                        <div class="fw-bold fs-5">@Model.CurrentStatus</div>
+                        <small class="text-muted" id="liveTime">@DateTime.Now.ToString("HH:mm:ss")</small>
+                    </div>
+                </div>
+
+                @* Detail rows *@
+                @if (Model.TodayRecord is not null)
+                {
+                    <div class="attendance-detail-row">
+                        <span>Check-in</span>
+                        <strong class="text-success">
+                            @Model.TodayRecord.CheckInTime.ToLocalTime().ToString("hh:mm:ss tt")
+                        </strong>
+                    </div>
+
+                    <div class="attendance-detail-row">
+                        <span>Check-out</span>
+                        @if (Model.TodayRecord.CheckOutTime.HasValue)
+                        {
+                            <strong class="text-danger">
+                                @Model.TodayRecord.CheckOutTime.Value.ToLocalTime().ToString("hh:mm:ss tt")
+                            </strong>
+                        }
+                        else
+                        {
+                            <strong class="text-muted">Not yet</strong>
+                        }
+                    </div>
+
+                    <div class="attendance-detail-row">
+                        <span>Duration</span>
+                        @if (Model.TodayRecord.CheckOutTime.HasValue)
+                        {
+                            var w = Model.TodayRecord.CheckOutTime.Value - Model.TodayRecord.CheckInTime;
+                            <strong class="text-primary">@w.ToString(@"hh\:mm\:ss")</strong>
+                        }
+                        else
+                        {
+                            <strong class="text-primary" id="liveDuration">00:00:00</strong>
+                        }
+                    </div>
+
+                    <div class="attendance-detail-row">
+                        <span>Status</span>
+                        @{
+                            var sc2 = Model.TodayRecord.AttendanceStatus switch {
+                                AttendanceStatus.Present => "success",
+                                AttendanceStatus.Late    => "warning",
+                                _ => "secondary"
+                            };
+                        }
+                        <span class="badge bg-@sc2-subtle text-@sc2 border border-@sc2-subtle">
+                            @Model.TodayRecord.AttendanceStatus
+                        </span>
+                    </div>
+                }
+
+                <hr class="my-3" />
+
+                @* Action buttons *@
+                @if (Model.CanCheckIn)
+                {
+                    <form asp-action="CheckIn" method="post">
+                        @Html.AntiForgeryToken()
+                        <button type="submit" class="btn btn-success w-100 py-3 fw-bold fs-6">
+                            <i class="bi bi-box-arrow-in-right me-2"></i>Check In
+                        </button>
+                    </form>
+                    <p class="text-center text-muted small mt-2 mb-0">
+                        Checking in after 08:15 marks you as Late.
+                    </p>
+                }
+                else if (Model.CanCheckOut)
+                {
+                    <form asp-action="CheckOut" method="post">
+                        @Html.AntiForgeryToken()
+                        <button type="submit" class="btn btn-danger w-100 py-3 fw-bold fs-6">
+                            <i class="bi bi-box-arrow-left me-2"></i>Check Out
+                        </button>
+                    </form>
+                    <p class="text-center text-muted small mt-2 mb-0">
+                        This will also close your activity session.
+                    </p>
+                }
+                else if (Model.TodayRecord is not null)
+                {
+                    <div class="alert alert-success text-center mb-0 py-3">
+                        <i class="bi bi-check-circle-fill me-2 fs-5"></i>
+                        <strong>Attendance complete for today.</strong>
+                    </div>
+                }
+
+            </div>
+        </div>
+    </div>
+
+    @* ── This week stats ─────────────────────────────────────────────── *@
+    <div class="col-lg-7">
+        <div class="row g-3 h-100">
+            <div class="col-sm-4">
+                <div class="kpi-card border-start border-success border-4 h-100">
+                    <div class="kpi-icon text-success"><i class="bi bi-calendar-check-fill"></i></div>
+                    <div class="kpi-body">
+                        <div class="kpi-value">@Model.WeekPresent</div>
+                        <div class="kpi-label">Days Present<br>This Week</div>
+                    </div>
+                </div>
+            </div>
+            <div class="col-sm-4">
+                <div class="kpi-card border-start border-info border-4 h-100">
+                    <div class="kpi-icon text-info"><i class="bi bi-clock-fill"></i></div>
+                    <div class="kpi-body">
+                        <div class="kpi-value">@Model.WeekTotalHours.ToString("F1")h</div>
+                        <div class="kpi-label">Hours Worked<br>This Week</div>
+                    </div>
+                </div>
+            </div>
+            <div class="col-sm-4">
+                <div class="kpi-card border-start border-warning border-4 h-100">
+                    <div class="kpi-icon text-warning"><i class="bi bi-calendar-x-fill"></i></div>
+                    <div class="kpi-body">
+                        <div class="kpi-value">@Model.WeekAbsent</div>
+                        <div class="kpi-label">Days Absent<br>This Week</div>
+                    </div>
+                </div>
+            </div>
+
+            @* Quick link to Activity page while checked in *@
+            @if (Model.TodayRecord is not null && !Model.TodayRecord.CheckOutTime.HasValue)
+            {
+                <div class="col-12">
+                    <div class="card border-0 bg-primary-subtle p-3">
+                        <div class="d-flex align-items-center justify-content-between">
+                            <div>
+                                <div class="fw-bold text-primary">Activity Tracking Active</div>
+                                <small class="text-muted">
+                                    Your active/idle/away time is being tracked automatically.
+                                </small>
+                            </div>
+                            <a asp-controller="Activity" asp-action="Index"
+                               class="btn btn-primary btn-sm flex-shrink-0">
+                                <i class="bi bi-activity me-1"></i>Open Activity
+                            </a>
+                        </div>
+                    </div>
+                </div>
+            }
+        </div>
+    </div>
+</div>
+
+@* ── Attendance History ───────────────────────────────────────────────── *@
+<div class="card border-0 shadow-sm">
+    <div class="card-header bg-transparent fw-semibold">
+        <i class="bi bi-clock-history me-2 text-primary"></i>Attendance History — Last 30 Days
+    </div>
+    <div class="table-responsive">
+        <table class="table table-hover align-middle mb-0">
+            <thead class="table-light">
+                <tr>
+                    <th>Date</th>
+                    <th>Day</th>
+                    <th>Check-in</th>
+                    <th>Check-out</th>
+                    <th>Hours Worked</th>
+                    <th>Status</th>
+                </tr>
+            </thead>
+            <tbody>
+            @foreach (var r in Model.History)
+            {
+                <tr>
+                    <td class="fw-semibold">@r.AttendanceDate.ToString("dd MMM yyyy")</td>
+                    <td class="text-muted small">@r.AttendanceDate.ToString("ddd")</td>
+                    <td>@r.CheckInTime.ToLocalTime().ToString("hh:mm tt")</td>
+                    <td>
+                        @(r.CheckOutTime.HasValue
+                            ? r.CheckOutTime.Value.ToLocalTime().ToString("hh:mm tt")
+                            : "<span class='text-muted'>—</span>")
+                    </td>
+                    <td>
+                        @if (r.WorkedDuration.HasValue)
+                        {
+                            <span class="fw-semibold text-success">
+                                @r.WorkedDuration.Value.ToString(@"h\:mm\:ss")
+                            </span>
+                        }
+                        else if (r.CheckOutTime is null)
+                        {
+                            <span class="badge bg-info-subtle text-info">In Progress</span>
+                        }
+                        else
+                        {
+                            <span class="text-muted">—</span>
+                        }
+                    </td>
+                    <td>
+                        @{
+                            var sc = r.AttendanceStatus switch {
+                                AttendanceStatus.Present => ("success", "Present"),
+                                AttendanceStatus.Late    => ("warning", "Late"),
+                                AttendanceStatus.Absent  => ("danger",  "Absent"),
+                                AttendanceStatus.OnLeave => ("info",    "On Leave"),
+                                _                        => ("secondary","Half Day")
+                            };
+                        }
+                        <span class="badge bg-@sc.Item1-subtle text-@sc.Item1 border border-@sc.Item1-subtle">
+                            @sc.Item2
+                        </span>
+                    </td>
+                </tr>
+            }
+            @if (!Model.History.Any())
+            {
+                <tr>
+                    <td colspan="6" class="text-center text-muted py-5">
+                        <i class="bi bi-calendar-x fs-2 d-block mb-2"></i>
+                        No attendance records yet. Check in to start logging.
+                    </td>
+                </tr>
+            }
+            </tbody>
+        </table>
+    </div>
+</div>
+
+@section Scripts {
+<script>
+(function () {
+    // Live clock
+    function tick() {
+        const now = new Date();
+        const t = document.getElementById('liveTime');
+        if (t) t.textContent = now.toLocaleTimeString('en-GB');
+        const d = document.getElementById('liveDate');
+        if (d) d.textContent = now.toLocaleDateString('en-GB',
+            {weekday:'long', day:'2-digit', month:'long', year:'numeric'});
+    }
+    setInterval(tick, 1000); tick();
+
+    @if (Model.TodayRecord is not null && !Model.TodayRecord.CheckOutTime.HasValue)
+    {
+        <text>
+    // Live duration counter
+    const checkIn = new Date('@Model.TodayRecord.CheckInTime.ToString("o")');
+    function updateDuration() {
+        const el = document.getElementById('liveDuration');
+        if (!el) return;
+        const sec  = Math.floor((Date.now() - checkIn.getTime()) / 1000);
+        const h    = String(Math.floor(sec / 3600)).padStart(2, '0');
+        const m    = String(Math.floor((sec % 3600) / 60)).padStart(2, '0');
+        const s    = String(sec % 60).padStart(2, '0');
+        el.textContent = h + ':' + m + ':' + s;
+    }
+    setInterval(updateDuration, 1000); updateDuration();
+        </text>
+    }
+})();
+</script>
+}

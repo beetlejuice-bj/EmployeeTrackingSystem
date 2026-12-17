@@ -1,0 +1,299 @@
+@model EmployeeTrackingSystem.ViewModels.ActivitySummaryVm
+@{ ViewData["Title"] = "My Activity"; }
+
+@* ── Hidden antiforgery form – MUST be outside @section Scripts ─────── *@
+<form id="__aft" style="display:none">@Html.AntiForgeryToken()</form>
+
+<div class="d-flex align-items-center justify-content-between mb-4 flex-wrap gap-2">
+    <div>
+        <h2 class="fw-bold mb-0"><i class="bi bi-activity text-primary me-2"></i>My Activity</h2>
+        <small class="text-muted">Your live session activity — auto-detected &amp; server-recorded</small>
+    </div>
+    <a asp-controller="Attendance" asp-action="Index" class="btn btn-sm btn-outline-primary">
+        <i class="bi bi-calendar-check me-1"></i>Back to Attendance
+    </a>
+</div>
+
+@if (!Model.SessionOpen)
+{
+    <div class="alert alert-warning d-flex align-items-center gap-2">
+        <i class="bi bi-exclamation-triangle-fill fs-5"></i>
+        <div>
+            <strong>No active session.</strong>
+            You need to check in first before activity tracking begins.
+            <a asp-controller="Attendance" asp-action="Index" class="alert-link ms-2">Check In →</a>
+        </div>
+    </div>
+}
+
+@* ── KPI Cards ──────────────────────────────────────────────────────── *@
+<div class="row g-3 mb-4">
+    <div class="col-6 col-xl-3">
+        <div class="kpi-card border-start border-success border-4">
+            <div class="kpi-icon text-success"><i class="bi bi-lightning-charge-fill"></i></div>
+            <div class="kpi-body">
+                <div class="kpi-value" id="valActive">@((int)Model.ActiveMinutes)</div>
+                <div class="kpi-label">Active (min)</div>
+            </div>
+        </div>
+    </div>
+    <div class="col-6 col-xl-3">
+        <div class="kpi-card border-start border-warning border-4">
+            <div class="kpi-icon text-warning"><i class="bi bi-hourglass-split"></i></div>
+            <div class="kpi-body">
+                <div class="kpi-value" id="valIdle">@((int)Model.IdleMinutes)</div>
+                <div class="kpi-label">Idle (min)</div>
+            </div>
+        </div>
+    </div>
+    <div class="col-6 col-xl-3">
+        <div class="kpi-card border-start border-secondary border-4">
+            <div class="kpi-icon text-secondary"><i class="bi bi-moon-fill"></i></div>
+            <div class="kpi-body">
+                <div class="kpi-value" id="valAway">@((int)Model.AwayMinutes)</div>
+                <div class="kpi-label">Away (min)</div>
+            </div>
+        </div>
+    </div>
+    <div class="col-6 col-xl-3">
+        <div class="kpi-card border-start border-info border-4">
+            <div class="kpi-icon text-info"><i class="bi bi-clock-fill"></i></div>
+            <div class="kpi-body">
+                <div class="kpi-value" id="valTotal">@((int)Model.TotalMinutes)</div>
+                <div class="kpi-label">Total (min)</div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="row g-3 mb-4">
+
+    @* ── Current state card ──────────────────────────────────────────── *@
+    <div class="col-lg-4">
+        <div class="card border-0 shadow-sm h-100 text-center p-4">
+            <p class="text-muted small mb-1 fw-semibold text-uppercase ls-1">Current State</p>
+            @{
+                string initColor = Model.CurrentState switch {
+                    "Active" => "success", "Idle" => "warning",
+                    "Away"   => "secondary", _ => "light"
+                };
+            }
+            <div class="my-3">
+                <span id="stateBadge" class="badge bg-@initColor fs-4 px-4 py-3">
+                    @Model.CurrentState
+                </span>
+            </div>
+
+            @if (Model.SessionOpen)
+            {
+                <p class="text-muted small mb-3">
+                    Session started: <strong>@Model.SessionStart?.ToLocalTime().ToString("HH:mm:ss")</strong>
+                </p>
+
+                @* Manual override buttons *@
+                <div class="d-grid gap-2">
+                    <button onclick="manualSet('Away')"
+                            class="btn btn-warning fw-semibold">
+                        <i class="bi bi-moon-fill me-2"></i>Mark Away
+                    </button>
+                    <button onclick="manualSet('Active')"
+                            class="btn btn-success fw-semibold">
+                        <i class="bi bi-lightning-charge-fill me-2"></i>Mark Active
+                    </button>
+                </div>
+                <p class="text-muted mt-3 small mb-0">
+                    <i class="bi bi-info-circle me-1"></i>
+                    Idle is auto-detected after 5 min of no mouse/keyboard activity.
+                    Use <strong>Mark Away</strong> when leaving your desk.
+                </p>
+            }
+            else
+            {
+                <p class="text-muted small">Check in to start tracking.</p>
+            }
+        </div>
+    </div>
+
+    @* ── Doughnut chart ──────────────────────────────────────────────── *@
+    <div class="col-lg-8">
+        <div class="card border-0 shadow-sm h-100">
+            <div class="card-header bg-transparent fw-semibold">
+                <i class="bi bi-pie-chart me-2 text-primary"></i>Session Breakdown
+            </div>
+            <div class="card-body d-flex align-items-center justify-content-center">
+                <canvas id="activityChart" height="160"></canvas>
+            </div>
+        </div>
+    </div>
+</div>
+
+@* ── Activity Timeline ───────────────────────────────────────────────── *@
+<div class="card border-0 shadow-sm">
+    <div class="card-header bg-transparent fw-semibold d-flex justify-content-between align-items-center">
+        <span><i class="bi bi-list-timeline me-2 text-primary"></i>Activity Timeline</span>
+        <span class="badge bg-primary-subtle text-primary" id="timelineCount">
+            @Model.Timeline.Count() entries
+        </span>
+    </div>
+    <div class="table-responsive">
+        <table class="table table-sm table-hover align-middle mb-0 small" id="timelineTable">
+            <thead class="table-light">
+                <tr>
+                    <th>State</th>
+                    <th>Start</th>
+                    <th>End</th>
+                    <th>Duration</th>
+                </tr>
+            </thead>
+            <tbody id="timelineBody">
+            @foreach (var t in Model.Timeline.OrderByDescending(x => x.Start).Take(30))
+            {
+                var tc = t.Type switch {
+                    "Active" => "success", "Idle" => "warning",
+                    "Away"   => "secondary", _ => "light"
+                };
+                <tr>
+                    <td><span class="badge bg-@tc-subtle text-@tc">@t.Type</span></td>
+                    <td>@t.Start.ToLocalTime().ToString("HH:mm:ss")</td>
+                    <td>@t.End.ToLocalTime().ToString("HH:mm:ss")</td>
+                    <td class="fw-semibold">
+                        @{
+                            var ts = TimeSpan.FromSeconds(t.Seconds);
+                            @(ts.Hours > 0 ? ts.ToString(@"h\:mm\:ss") : ts.ToString(@"m\:ss"))
+                        }
+                    </td>
+                </tr>
+            }
+            @if (!Model.Timeline.Any())
+            {
+                <tr id="emptyRow">
+                    <td colspan="4" class="text-center text-muted py-4">
+                        <i class="bi bi-clock-history fs-2 d-block mb-2"></i>
+                        No activity logged yet. Activity records appear here every 30 seconds.
+                    </td>
+                </tr>
+            }
+            </tbody>
+        </table>
+    </div>
+</div>
+
+@section Scripts {
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+<script>
+(function () {
+    // ── Read antiforgery token from the hidden form above ───────────────
+    const aftToken = document.querySelector('#__aft input[name="__RequestVerificationToken"]')?.value ?? '';
+
+    // ── Chart ────────────────────────────────────────────────────────────
+    const chartCtx = document.getElementById('activityChart');
+    const chart = new Chart(chartCtx, {
+        type: 'doughnut',
+        data: {
+            labels: ['Active', 'Idle', 'Away'],
+            datasets: [{
+                data: [@((int)Model.ActiveMinutes), @((int)Model.IdleMinutes), @((int)Model.AwayMinutes)],
+                backgroundColor: ['#198754', '#ffc107', '#6c757d'],
+                borderWidth: 2
+            }]
+        },
+        options: { plugins: { legend: { position: 'bottom' } }, cutout: '60%' }
+    });
+
+    @if (Model.SessionOpen)
+    {
+        <text>
+    // ── Activity tracking constants ──────────────────────────────────────
+    const IDLE_MS      = 5 * 60 * 1000;   // 5 minutes → Idle
+    const HEARTBEAT_MS = 30 * 1000;        // send every 30 s
+    const REFRESH_MS   = 60 * 1000;        // refresh KPIs every 60 s
+
+    let lastInteraction = Date.now();
+    let manualOverride  = null;            // 'Away' | null
+
+    // ── Detect user interaction (no keystrokes captured) ─────────────────
+    ['mousemove', 'mousedown', 'keydown', 'scroll', 'touchstart']
+        .forEach(e => document.addEventListener(e, () => {
+            lastInteraction = Date.now();
+            if (manualOverride === 'Away') return; // stay Away until manually cleared
+        }, { passive: true }));
+
+    // Hide tab → Away
+    document.addEventListener('visibilitychange', () => {
+        if (document.hidden) sendHeartbeat('Away');
+    });
+
+    // ── Determine current type ───────────────────────────────────────────
+    function currentType() {
+        if (manualOverride) return manualOverride;
+        return (Date.now() - lastInteraction > IDLE_MS) ? 'Idle' : 'Active';
+    }
+
+    // ── Manual override buttons ──────────────────────────────────────────
+    window.manualSet = function (type) {
+        if (type === 'Away') {
+            manualOverride = 'Away';
+        } else {
+            manualOverride = null;
+            lastInteraction = Date.now();
+        }
+        sendHeartbeat(type);
+    };
+
+    // ── Send heartbeat to server ─────────────────────────────────────────
+    function sendHeartbeat(type) {
+        fetch('/Activity/Heartbeat', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                'RequestVerificationToken': aftToken
+            },
+            body: JSON.stringify({ type: type })
+        }).catch(() => {});
+        updateBadge(type);
+    }
+
+    // ── Update state badge colour ────────────────────────────────────────
+    function updateBadge(type) {
+        const badge = document.getElementById('stateBadge');
+        if (!badge) return;
+        badge.textContent = type;
+        badge.className = 'badge fs-4 px-4 py-3 ' + ({
+            'Active': 'bg-success',
+            'Idle':   'bg-warning text-dark',
+            'Away':   'bg-secondary'
+        }[type] ?? 'bg-light text-dark');
+    }
+
+    // ── Heartbeat loop ───────────────────────────────────────────────────
+    setInterval(() => sendHeartbeat(currentType()), HEARTBEAT_MS);
+    sendHeartbeat(currentType()); // immediate on page load
+
+    // ── Refresh KPI counts + chart from server ───────────────────────────
+    async function refreshSummary() {
+        try {
+            const res = await fetch('/Activity/Summary');
+            if (!res.ok) return;
+            const vm = await res.json();
+
+            document.getElementById('valActive').textContent = Math.round(vm.activeMinutes);
+            document.getElementById('valIdle').textContent   = Math.round(vm.idleMinutes);
+            document.getElementById('valAway').textContent   = Math.round(vm.awayMinutes);
+            document.getElementById('valTotal').textContent  = Math.round(vm.totalMinutes);
+
+            // Update chart
+            chart.data.datasets[0].data = [
+                Math.round(vm.activeMinutes),
+                Math.round(vm.idleMinutes),
+                Math.round(vm.awayMinutes)
+            ];
+            chart.update();
+        } catch (e) {}
+    }
+
+    setInterval(refreshSummary, REFRESH_MS);
+        </text>
+    }
+})();
+</script>
+}

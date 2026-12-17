@@ -1,0 +1,282 @@
+@model EmployeeTrackingSystem.ViewModels.AdminDashboardVm
+@{ ViewData["Title"] = "Admin Dashboard"; }
+
+<div class="d-flex align-items-center justify-content-between mb-4 flex-wrap gap-2">
+    <div>
+        <h2 class="fw-bold mb-0">
+            <i class="bi bi-speedometer2 text-primary me-2"></i>Admin Dashboard
+        </h2>
+        <small class="text-muted">@DateTime.Now.ToString("dddd, dd MMMM yyyy")</small>
+    </div>
+    <a asp-controller="Activity" asp-action="Monitor" class="btn btn-primary">
+        <i class="bi bi-broadcast me-2"></i>Live Employee Records
+    </a>
+</div>
+
+@* ── KPI Cards ───────────────────────────────────────────────────────── *@
+<div class="row g-3 mb-4">
+    <div class="col-6 col-xl-3">
+        <div class="kpi-card border-start border-primary border-4">
+            <div class="kpi-icon text-primary"><i class="bi bi-people-fill"></i></div>
+            <div class="kpi-body">
+                <div class="kpi-value">@Model.TotalEmployees</div>
+                <div class="kpi-label">Total Employees</div>
+            </div>
+        </div>
+    </div>
+    <div class="col-6 col-xl-3">
+        <div class="kpi-card border-start border-success border-4">
+            <div class="kpi-icon text-success"><i class="bi bi-person-check-fill"></i></div>
+            <div class="kpi-body">
+                <div class="kpi-value">@Model.PresentToday</div>
+                <div class="kpi-label">Present Today</div>
+            </div>
+        </div>
+    </div>
+    <div class="col-6 col-xl-3">
+        <div class="kpi-card border-start border-danger border-4">
+            <div class="kpi-icon text-danger"><i class="bi bi-person-x-fill"></i></div>
+            <div class="kpi-body">
+                <div class="kpi-value">@Model.AbsentToday</div>
+                <div class="kpi-label">Absent Today</div>
+            </div>
+        </div>
+    </div>
+    <div class="col-6 col-xl-3">
+        <div class="kpi-card border-start border-info border-4">
+            <div class="kpi-icon text-info"><i class="bi bi-lightning-charge-fill"></i></div>
+            <div class="kpi-body">
+                <div class="kpi-value">@Model.ActiveNow</div>
+                <div class="kpi-label">Active Now</div>
+            </div>
+        </div>
+    </div>
+    <div class="col-6 col-xl-3">
+        <div class="kpi-card border-start border-warning border-4">
+            <div class="kpi-icon text-warning"><i class="bi bi-hourglass-split"></i></div>
+            <div class="kpi-body">
+                <div class="kpi-value">@Model.IdleNow</div>
+                <div class="kpi-label">Idle Now</div>
+            </div>
+        </div>
+    </div>
+    <div class="col-6 col-xl-3">
+        <div class="kpi-card border-start border-secondary border-4">
+            <div class="kpi-icon text-secondary"><i class="bi bi-clock-fill"></i></div>
+            <div class="kpi-body">
+                <div class="kpi-value">@Model.TotalWorkHours.ToString("F1")h</div>
+                <div class="kpi-label">Work Hrs (7 days)</div>
+            </div>
+        </div>
+    </div>
+    <div class="col-6 col-xl-3">
+        <div class="kpi-card border-start border-success border-4">
+            <div class="kpi-icon text-success"><i class="bi bi-graph-up"></i></div>
+            <div class="kpi-body">
+                <div class="kpi-value">@Model.TotalActiveHours.ToString("F1")h</div>
+                <div class="kpi-label">Active Hrs (7 days)</div>
+            </div>
+        </div>
+    </div>
+    <div class="col-6 col-xl-3">
+        <div class="kpi-card border-start border-warning border-4">
+            <div class="kpi-icon text-warning"><i class="bi bi-graph-down"></i></div>
+            <div class="kpi-body">
+                <div class="kpi-value">@Model.TotalIdleHours.ToString("F1")h</div>
+                <div class="kpi-label">Idle Hrs (7 days)</div>
+            </div>
+        </div>
+    </div>
+</div>
+
+@* ── Charts ──────────────────────────────────────────────────────────── *@
+<div class="row g-3 mb-4">
+    <div class="col-lg-8">
+        <div class="card border-0 shadow-sm h-100">
+            <div class="card-header bg-transparent fw-semibold">
+                <i class="bi bi-bar-chart me-2 text-primary"></i>Weekly Attendance &amp; Active / Idle Hours
+            </div>
+            <div class="card-body">
+                <canvas id="weeklyChart" height="120"></canvas>
+            </div>
+        </div>
+    </div>
+    <div class="col-lg-4">
+        <div class="card border-0 shadow-sm h-100">
+            <div class="card-header bg-transparent fw-semibold">
+                <i class="bi bi-pie-chart me-2 text-info"></i>Department Distribution
+            </div>
+            <div class="card-body d-flex align-items-center justify-content-center">
+                <canvas id="deptChart" height="200"></canvas>
+            </div>
+        </div>
+    </div>
+</div>
+
+@* ── Tables ──────────────────────────────────────────────────────────── *@
+<div class="row g-3">
+    @* Employee status (clickable → detail) *@
+    <div class="col-lg-6">
+        <div class="card border-0 shadow-sm">
+            <div class="card-header bg-transparent fw-semibold d-flex justify-content-between align-items-center">
+                <span><i class="bi bi-people me-2 text-primary"></i>Employee Status</span>
+                <a asp-controller="Activity" asp-action="Monitor"
+                   class="btn btn-xs btn-outline-primary">View All →</a>
+            </div>
+            <div class="table-responsive">
+                <table class="table table-hover align-middle mb-0 small">
+                    <thead class="table-light">
+                        <tr>
+                            <th>Name</th>
+                            <th>Dept</th>
+                            <th>Attendance</th>
+                            <th>Activity</th>
+                            <th>Check-in</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                    @foreach (var r in Model.RecentEmployeeStatus)
+                    {
+                        <tr style="cursor:pointer"
+                            onclick="location.href='/Activity/EmployeeDetail/@r.EmployeeId'">
+                            <td class="fw-semibold">@r.Name</td>
+                            <td>
+                                <span class="badge bg-secondary-subtle text-secondary">@r.Department</span>
+                            </td>
+                            <td>
+                                @if (r.Status == "Present")
+                                {
+                                    <span class="badge bg-success-subtle text-success">Present</span>
+                                }
+                                else
+                                {
+                                    <span class="badge bg-danger-subtle text-danger">Absent</span>
+                                }
+                            </td>
+                            <td>
+                                @{
+                                    var ac = r.ActivityState switch {
+                                        "Active"     => "success",
+                                        "Idle"       => "warning",
+                                        "Away"       => "secondary",
+                                        "Signed Out" => "info",
+                                        _            => "light"
+                                    };
+                                }
+                                <span class="badge bg-@ac-subtle text-@ac">@r.ActivityState</span>
+                            </td>
+                            <td class="text-muted">
+                                @(r.CheckIn.HasValue ? r.CheckIn.Value.ToLocalTime().ToString("HH:mm") : "—")
+                            </td>
+                        </tr>
+                    }
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    @* Today's attendance records *@
+    <div class="col-lg-6">
+        <div class="card border-0 shadow-sm">
+            <div class="card-header bg-transparent fw-semibold d-flex justify-content-between align-items-center">
+                <span><i class="bi bi-calendar-check me-2 text-success"></i>Today's Attendance</span>
+                <a asp-controller="Attendance" asp-action="All"
+                   class="btn btn-xs btn-outline-success">Full List →</a>
+            </div>
+            <div class="table-responsive">
+                <table class="table table-hover align-middle mb-0 small">
+                    <thead class="table-light">
+                        <tr>
+                            <th>Employee</th>
+                            <th>Check-in</th>
+                            <th>Check-out</th>
+                            <th>Hours</th>
+                            <th>Status</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                    @foreach (var r in Model.RecentAttendance)
+                    {
+                        <tr>
+                            <td class="fw-semibold">@r.EmployeeName</td>
+                            <td>@r.CheckInTime.ToLocalTime().ToString("HH:mm")</td>
+                            <td>@(r.CheckOutTime.HasValue
+                                    ? r.CheckOutTime.Value.ToLocalTime().ToString("HH:mm") : "—")</td>
+                            <td>@(r.HoursWorked.HasValue ? r.HoursWorked.Value.ToString("F1") + "h" : "—")</td>
+                            <td>
+                                @{
+                                    var sc = r.Status == "Present" ? "success" :
+                                             r.Status == "Late"    ? "warning" : "secondary";
+                                }
+                                <span class="badge bg-@sc-subtle text-@sc">@r.Status</span>
+                            </td>
+                        </tr>
+                    }
+                    @if (!Model.RecentAttendance.Any())
+                    {
+                        <tr>
+                            <td colspan="5" class="text-center text-muted py-3">
+                                No check-ins yet today.
+                            </td>
+                        </tr>
+                    }
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+<script>
+const wLabels = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(
+    Model.WeeklyAttendance.Select(x => x.Day)));
+const wAtt = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(
+    Model.WeeklyAttendance.Select(x => x.Count)));
+const aiA  = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(
+    Model.ActiveIdleChart.Select(x => x.ActiveHrs)));
+const aiI  = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(
+    Model.ActiveIdleChart.Select(x => x.IdleHrs)));
+
+new Chart(document.getElementById('weeklyChart'), {
+    type: 'bar',
+    data: {
+        labels: wLabels,
+        datasets: [
+            { label: 'Present',    data: wAtt, backgroundColor: 'rgba(13,110,253,0.7)', yAxisID: 'y' },
+            { label: 'Active Hrs', data: aiA,  type: 'line', borderColor: '#198754',
+              backgroundColor: 'transparent', tension: 0.3, yAxisID: 'y1' },
+            { label: 'Idle Hrs',   data: aiI,  type: 'line', borderColor: '#ffc107',
+              backgroundColor: 'transparent', tension: 0.3, yAxisID: 'y1' }
+        ]
+    },
+    options: {
+        responsive: true,
+        interaction: { mode: 'index' },
+        scales: {
+            y:  { type: 'linear', position: 'left',  title: { display: true, text: 'Head Count' } },
+            y1: { type: 'linear', position: 'right', title: { display: true, text: 'Hours' },
+                  grid: { drawOnChartArea: false } }
+        }
+    }
+});
+
+const dLabels = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(
+    Model.DeptDistribution.Select(x => x.Dept)));
+const dCounts = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(
+    Model.DeptDistribution.Select(x => x.Count)));
+
+new Chart(document.getElementById('deptChart'), {
+    type: 'doughnut',
+    data: {
+        labels: dLabels,
+        datasets: [{ data: dCounts,
+            backgroundColor: ['#0d6efd','#198754','#ffc107','#dc3545','#6f42c1'],
+            borderWidth: 2 }]
+    },
+    options: { plugins: { legend: { position: 'bottom' } }, cutout: '55%' }
+});
+</script>
+}

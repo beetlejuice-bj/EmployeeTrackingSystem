@@ -1,0 +1,119 @@
+@model EmployeeTrackingSystem.ViewModels.AttendanceReportVm
+@{ ViewData["Title"] = "Attendance Report"; }
+
+<div class="d-flex align-items-center justify-content-between mb-4">
+    <h2 class="fw-bold mb-0"><i class="bi bi-calendar-check text-primary me-2"></i>Attendance Report</h2>
+    <a asp-action="ExportAttendance" asp-all-route-data='@(new Dictionary<string,string>{{"From",Model.Filter.From.ToString("yyyy-MM-dd")},{"To",Model.Filter.To.ToString("yyyy-MM-dd")}})' class="btn btn-sm btn-success">
+        <i class="bi bi-download me-1"></i>Export CSV
+    </a>
+</div>
+
+<!-- Filter -->
+<form method="get" class="card border-0 shadow-sm mb-3">
+    <div class="card-body">
+        <div class="row g-2 align-items-end">
+            <div class="col-md-2">
+                <label class="form-label small text-muted mb-1">From</label>
+                <input name="From" type="date" class="form-control form-control-sm" value="@Model.Filter.From.ToString("yyyy-MM-dd")" />
+            </div>
+            <div class="col-md-2">
+                <label class="form-label small text-muted mb-1">To</label>
+                <input name="To" type="date" class="form-control form-control-sm" value="@Model.Filter.To.ToString("yyyy-MM-dd")" />
+            </div>
+            <div class="col-md-3">
+                <label class="form-label small text-muted mb-1">Department</label>
+                <select name="DepartmentId" class="form-select form-select-sm">
+                    <option value="">All departments</option>
+                    @foreach (var d in (ViewBag.Departments as Microsoft.AspNetCore.Mvc.Rendering.SelectList ?? new Microsoft.AspNetCore.Mvc.Rendering.SelectList(Enumerable.Empty<object>())))
+                    {
+                        <option value="@d.Value">@d.Text</option>
+                    }
+                </select>
+            </div>
+            <div class="col-md-3">
+                <label class="form-label small text-muted mb-1">Employee</label>
+                <select name="EmployeeId" class="form-select form-select-sm">
+                    <option value="">All employees</option>
+                    @foreach (var e in (ViewBag.Employees as Microsoft.AspNetCore.Mvc.Rendering.SelectList ?? new Microsoft.AspNetCore.Mvc.Rendering.SelectList(Enumerable.Empty<object>())))
+                    {
+                        <option value="@e.Value">@e.Text</option>
+                    }
+                </select>
+            </div>
+            <div class="col-md-2">
+                <button type="submit" class="btn btn-sm btn-primary w-100">Filter</button>
+            </div>
+        </div>
+    </div>
+</form>
+
+<!-- Summary -->
+<div class="row g-2 mb-3">
+    <div class="col-6 col-md-2">
+        <div class="card border-0 bg-light text-center p-2">
+            <div class="fw-bold fs-5">@Model.TotalDays</div>
+            <div class="text-muted small">Records</div>
+        </div>
+    </div>
+    <div class="col-6 col-md-2">
+        <div class="card border-0 bg-success-subtle text-center p-2">
+            <div class="fw-bold fs-5 text-success">@Model.TotalPresent</div>
+            <div class="text-muted small">Present</div>
+        </div>
+    </div>
+    <div class="col-6 col-md-2">
+        <div class="card border-0 bg-danger-subtle text-center p-2">
+            <div class="fw-bold fs-5 text-danger">@Model.TotalAbsent</div>
+            <div class="text-muted small">Absent</div>
+        </div>
+    </div>
+    <div class="col-6 col-md-2">
+        <div class="card border-0 bg-warning-subtle text-center p-2">
+            <div class="fw-bold fs-5 text-warning">@Model.TotalLate</div>
+            <div class="text-muted small">Late</div>
+        </div>
+    </div>
+    <div class="col-6 col-md-2">
+        <div class="card border-0 bg-info-subtle text-center p-2">
+            <div class="fw-bold fs-5 text-info">@Model.TotalHours.ToString("F1")h</div>
+            <div class="text-muted small">Total Hours</div>
+        </div>
+    </div>
+    <div class="col-6 col-md-2">
+        <div class="card border-0 bg-primary-subtle text-center p-2">
+            <div class="fw-bold fs-5 text-primary">@Model.AvgHoursPerDay.ToString("F1")h</div>
+            <div class="text-muted small">Avg/Day</div>
+        </div>
+    </div>
+</div>
+
+<div class="card border-0 shadow-sm">
+    <div class="table-responsive">
+        <table class="table table-hover align-middle mb-0 small">
+            <thead class="table-light">
+                <tr><th>Employee</th><th>Department</th><th>Date</th><th>Check-in</th><th>Check-out</th><th>Hours</th><th>Status</th></tr>
+            </thead>
+            <tbody>
+            @foreach (var r in Model.Rows)
+            {
+                <tr>
+                    <td class="fw-semibold">@r.EmployeeName</td>
+                    <td>@r.Department</td>
+                    <td>@r.AttendanceDate.ToString("dd MMM yyyy")</td>
+                    <td>@r.CheckInTime.ToLocalTime().ToString("HH:mm")</td>
+                    <td>@(r.CheckOutTime.HasValue ? r.CheckOutTime.Value.ToLocalTime().ToString("HH:mm") : "—")</td>
+                    <td>@(r.HoursWorked.HasValue ? r.HoursWorked.Value.ToString("F2")+"h" : "—")</td>
+                    <td>
+                        @{var sc = r.Status=="Present"?"success":r.Status=="Late"?"warning":"danger";}
+                        <span class="badge bg-@sc-subtle text-@sc">@r.Status</span>
+                    </td>
+                </tr>
+            }
+            @if (!Model.Rows.Any())
+            {
+                <tr><td colspan="7" class="text-center text-muted py-4">No records found for this filter.</td></tr>
+            }
+            </tbody>
+        </table>
+    </div>
+</div>

@@ -1,0 +1,205 @@
+@model EmployeeTrackingSystem.ViewModels.AdminActivityVm
+@{ ViewData["Title"] = "Employee Records"; }
+
+<div class="d-flex align-items-center justify-content-between mb-4 flex-wrap gap-2">
+    <div>
+        <h2 class="fw-bold mb-0">
+            <i class="bi bi-broadcast text-primary me-2"></i>Employee Records
+        </h2>
+        <small class="text-muted">
+            Live attendance + activity for all employees —
+            <span id="lastRefresh">@DateTime.Now.ToLocalTime().ToString("HH:mm:ss")</span>
+            <span class="badge bg-success-subtle text-success ms-2">
+                <i class="bi bi-circle-fill me-1" style="font-size:.45rem;"></i>Auto-refreshes every 60 s
+            </span>
+        </small>
+    </div>
+    <div class="d-flex gap-2">
+        <a asp-controller="Attendance" asp-action="All" class="btn btn-sm btn-outline-success">
+            <i class="bi bi-table me-1"></i>Full Attendance List
+        </a>
+        <a asp-controller="Reports" asp-action="Activity" class="btn btn-sm btn-outline-info">
+            <i class="bi bi-bar-chart me-1"></i>Activity Reports
+        </a>
+    </div>
+</div>
+
+@* ── Summary badges ─────────────────────────────────────────────────── *@
+<div class="row g-3 mb-4">
+    <div class="col-6 col-md-3">
+        <div class="kpi-card border-start border-primary border-4">
+            <div class="kpi-icon text-primary"><i class="bi bi-people-fill"></i></div>
+            <div class="kpi-body">
+                <div class="kpi-value">@Model.Employees.Count()</div>
+                <div class="kpi-label">Total Employees</div>
+            </div>
+        </div>
+    </div>
+    <div class="col-6 col-md-3">
+        <div class="kpi-card border-start border-success border-4">
+            <div class="kpi-icon text-success"><i class="bi bi-person-check-fill"></i></div>
+            <div class="kpi-body">
+                <div class="kpi-value">@Model.Employees.Count(e => e.CheckedIn)</div>
+                <div class="kpi-label">Present Today</div>
+            </div>
+        </div>
+    </div>
+    <div class="col-6 col-md-3">
+        <div class="kpi-card border-start border-info border-4">
+            <div class="kpi-icon text-info"><i class="bi bi-lightning-charge-fill"></i></div>
+            <div class="kpi-body">
+                <div class="kpi-value">@Model.Employees.Count(e => e.ActivityState == "Active")</div>
+                <div class="kpi-label">Active Now</div>
+            </div>
+        </div>
+    </div>
+    <div class="col-6 col-md-3">
+        <div class="kpi-card border-start border-warning border-4">
+            <div class="kpi-icon text-warning"><i class="bi bi-hourglass-split"></i></div>
+            <div class="kpi-body">
+                <div class="kpi-value">@Model.Employees.Count(e => e.ActivityState == "Idle")</div>
+                <div class="kpi-label">Idle Now</div>
+            </div>
+        </div>
+    </div>
+</div>
+
+@* ── Department filter ───────────────────────────────────────────────── *@
+<form method="get" class="mb-3">
+    <div class="d-flex gap-2 align-items-end flex-wrap">
+        <div>
+            <label class="form-label small text-muted mb-1">Filter by Department</label>
+            <select name="deptId" class="form-select form-select-sm" style="min-width:200px">
+                <option value="">All departments</option>
+                @foreach (var d in (ViewBag.Departments as Microsoft.AspNetCore.Mvc.Rendering.SelectList
+                              ?? new Microsoft.AspNetCore.Mvc.Rendering.SelectList(Enumerable.Empty<object>())))
+                {
+                    <option value="@d.Value">@d.Text</option>
+                }
+            </select>
+        </div>
+        <button type="submit" class="btn btn-sm btn-primary">
+            <i class="bi bi-funnel me-1"></i>Filter
+        </button>
+        <a href="/Activity/Monitor" class="btn btn-sm btn-outline-secondary">Reset</a>
+    </div>
+</form>
+
+@* ── Main table ──────────────────────────────────────────────────────── *@
+<div class="card border-0 shadow-sm">
+    <div class="table-responsive">
+        <table class="table table-hover align-middle mb-0">
+            <thead class="table-light">
+                <tr>
+                    <th>Employee</th>
+                    <th>Department</th>
+                    <th>Attendance</th>
+                    <th>Check-in</th>
+                    <th>Activity</th>
+                    <th class="text-success small">Active</th>
+                    <th class="text-warning small">Idle</th>
+                    <th class="text-secondary small">Away</th>
+                    <th>Total</th>
+                    <th class="text-end">Detail</th>
+                </tr>
+            </thead>
+            <tbody>
+            @foreach (var e in Model.Employees)
+            {
+                <tr>
+                    <td>
+                        <div class="fw-semibold">@e.FullName</div>
+                    </td>
+                    <td>
+                        <span class="badge bg-secondary-subtle text-secondary">@e.Department</span>
+                    </td>
+                    <td>
+                        @if (e.CheckedIn)
+                        {
+                            <span class="badge bg-success-subtle text-success border border-success-subtle">
+                                <i class="bi bi-check-circle me-1"></i>Present
+                            </span>
+                        }
+                        else
+                        {
+                            <span class="badge bg-danger-subtle text-danger border border-danger-subtle">
+                                <i class="bi bi-x-circle me-1"></i>Absent
+                            </span>
+                        }
+                    </td>
+                    <td class="small text-muted">
+                        @(e.CheckInTime.HasValue
+                            ? e.CheckInTime.Value.ToLocalTime().ToString("hh:mm tt")
+                            : "—")
+                    </td>
+                    <td>
+                        @{
+                            var (ac, icon) = e.ActivityState switch {
+                                "Active"     => ("success",   "bi-lightning-charge-fill"),
+                                "Idle"       => ("warning",   "bi-hourglass-split"),
+                                "Away"       => ("secondary", "bi-moon-fill"),
+                                "Signed Out" => ("info",      "bi-box-arrow-left"),
+                                _            => ("light",     "bi-dash")
+                            };
+                        }
+                        <span class="badge bg-@ac-subtle text-@ac">
+                            <i class="bi @icon me-1"></i>@e.ActivityState
+                        </span>
+                        @if (e.SessionOpen)
+                        {
+                            <span class="badge bg-primary-subtle text-primary ms-1">
+                                <i class="bi bi-broadcast me-1"></i>Live
+                            </span>
+                        }
+                    </td>
+                    <td class="text-success fw-semibold small">
+                        @e.ActiveMinutes min
+                    </td>
+                    <td class="text-warning small">
+                        @e.IdleMinutes min
+                    </td>
+                    <td class="text-secondary small">
+                        @e.AwayMinutes min
+                    </td>
+                    <td class="small">
+                        @if (e.TotalMinutes > 0)
+                        {
+                            <span class="text-muted">@e.TotalMinutes min</span>
+                        }
+                        else
+                        {
+                            <span class="text-muted">—</span>
+                        }
+                    </td>
+                    <td class="text-end">
+                        <a asp-action="EmployeeDetail" asp-route-id="@e.EmployeeId"
+                           class="btn btn-xs btn-outline-primary">
+                            <i class="bi bi-eye me-1"></i>Detail
+                        </a>
+                    </td>
+                </tr>
+            }
+            @if (!Model.Employees.Any())
+            {
+                <tr>
+                    <td colspan="10" class="text-center text-muted py-5">
+                        <i class="bi bi-people fs-2 d-block mb-2"></i>No employees found.
+                    </td>
+                </tr>
+            }
+            </tbody>
+        </table>
+    </div>
+</div>
+
+@section Scripts {
+<script>
+// Auto-refresh page every 60 s so admin always sees current state
+let countdown = 60;
+const badge = document.getElementById('lastRefresh');
+setInterval(() => {
+    countdown--;
+    if (countdown <= 0) location.reload();
+}, 1000);
+</script>
+}

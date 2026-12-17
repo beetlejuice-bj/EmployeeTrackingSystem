@@ -1,0 +1,120 @@
+@model IEnumerable<EmployeeTrackingSystem.ViewModels.AttendanceRowVm>
+@{ ViewData["Title"] = "All Attendance — Today"; }
+
+<div class="d-flex align-items-center justify-content-between mb-4 flex-wrap gap-2">
+    <div>
+        <h2 class="fw-bold mb-0">
+            <i class="bi bi-table text-success me-2"></i>All Attendance
+        </h2>
+        <small class="text-muted">
+            @DateTime.Now.ToString("dddd, dd MMMM yyyy") —
+            @Model.Count() records
+        </small>
+    </div>
+    <div class="d-flex gap-2">
+        <a asp-controller="Activity" asp-action="Monitor" class="btn btn-sm btn-outline-primary">
+            <i class="bi bi-broadcast me-1"></i>Live Activity Monitor
+        </a>
+        <a asp-controller="Reports" asp-action="Attendance" class="btn btn-sm btn-outline-secondary">
+            <i class="bi bi-bar-chart me-1"></i>Reports
+        </a>
+    </div>
+</div>
+
+@* Summary row *@
+<div class="row g-3 mb-3">
+    <div class="col-6 col-md-3">
+        <div class="card border-0 bg-success-subtle text-center p-3">
+            <div class="fw-bold fs-4 text-success">@Model.Count(r => r.Status == "Present" || r.Status == "Late")</div>
+            <div class="text-muted small">Present</div>
+        </div>
+    </div>
+    <div class="col-6 col-md-3">
+        <div class="card border-0 bg-warning-subtle text-center p-3">
+            <div class="fw-bold fs-4 text-warning">@Model.Count(r => r.Status == "Late")</div>
+            <div class="text-muted small">Late</div>
+        </div>
+    </div>
+    <div class="col-6 col-md-3">
+        <div class="card border-0 bg-info-subtle text-center p-3">
+            <div class="fw-bold fs-4 text-info">@Model.Count(r => !r.CheckOutTime.HasValue)</div>
+            <div class="text-muted small">Still Working</div>
+        </div>
+    </div>
+    <div class="col-6 col-md-3">
+        <div class="card border-0 bg-primary-subtle text-center p-3">
+            <div class="fw-bold fs-4 text-primary">
+                @(Model.Where(r => r.HoursWorked.HasValue).Sum(r => r.HoursWorked!.Value).ToString("F1"))h
+            </div>
+            <div class="text-muted small">Total Hours</div>
+        </div>
+    </div>
+</div>
+
+<div class="card border-0 shadow-sm">
+    <div class="table-responsive">
+        <table class="table table-hover align-middle mb-0">
+            <thead class="table-light">
+                <tr>
+                    <th>Employee</th>
+                    <th>Department</th>
+                    <th>Check-in</th>
+                    <th>Check-out</th>
+                    <th>Hours</th>
+                    <th>Status</th>
+                    <th class="text-end">Activity</th>
+                </tr>
+            </thead>
+            <tbody>
+            @foreach (var r in Model.OrderBy(r => r.EmployeeName))
+            {
+                var sc = r.Status switch {
+                    "Present" => "success",
+                    "Late"    => "warning",
+                    "OnLeave" => "info",
+                    _         => "secondary"
+                };
+                <tr>
+                    <td class="fw-semibold">@r.EmployeeName</td>
+                    <td><span class="badge bg-secondary-subtle text-secondary">@r.Department</span></td>
+                    <td>@r.CheckInTime.ToLocalTime().ToString("hh:mm tt")</td>
+                    <td>
+                        @if (r.CheckOutTime.HasValue)
+                        {
+                            @r.CheckOutTime.Value.ToLocalTime().ToString("hh:mm tt")
+                        }
+                        else
+                        {
+                            <span class="badge bg-info-subtle text-info">Working</span>
+                        }
+                    </td>
+                    <td class="@(r.HoursWorked >= 8 ? "text-success fw-semibold" : "")">
+                        @(r.HoursWorked.HasValue ? r.HoursWorked.Value.ToString("F1") + "h" : "—")
+                    </td>
+                    <td>
+                        <span class="badge bg-@sc-subtle text-@sc border border-@sc-subtle">
+                            @r.Status
+                        </span>
+                    </td>
+                    <td class="text-end">
+                        <a asp-controller="Activity" asp-action="EmployeeDetail"
+                           asp-route-id="@r.EmployeeId"
+                           class="btn btn-xs btn-outline-info">
+                            <i class="bi bi-activity me-1"></i>Activity
+                        </a>
+                    </td>
+                </tr>
+            }
+            @if (!Model.Any())
+            {
+                <tr>
+                    <td colspan="7" class="text-center text-muted py-5">
+                        <i class="bi bi-calendar-x fs-2 d-block mb-2"></i>
+                        No one has checked in yet today.
+                    </td>
+                </tr>
+            }
+            </tbody>
+        </table>
+    </div>
+</div>
